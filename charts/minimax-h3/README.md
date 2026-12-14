@@ -590,6 +590,8 @@ objects named `<release>-server-<pool>` before turning these on.
 | `sglang.tolerations` | `nvidia.com/gpu` (any value) `NoSchedule` | For GPU nodes tainted for compute. The Router carries no toleration and stays on CPU nodes |
 | `sglang.gpuProduct` | `[]` | Restrict to GPU models (`nvidia.com/gpu.product` values); `sglang.affinity`, when set, wins |
 | `sglang.resources.*.ephemeral-storage` | `16Gi` | Local disk quota; without it the scheduler does not account for it and a full disk triggers DiskPressure eviction |
+| `server.resources.requests.ephemeral-storage` | `1Gi` | Not capacity -- this container writes almost nothing locally. Eviction ranking: kubelet evicts pods whose usage exceeds their request first, so a request of 0 makes any usage at all qualify, and a pool pod was once evicted with this container using 40 KiB |
+| `router.resources.requests.ephemeral-storage` | `1Gi` | Same reason as `server.resources.requests.ephemeral-storage` |
 
 Mixing GPU models in one pool makes latency unpredictable: the same 768P/4 s generation takes
 about 2.5× longer on an A100 than on an H800. Split pools by model (one `gpuProduct` each) or

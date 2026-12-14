@@ -204,8 +204,17 @@ server:
     metricsBackendTimeoutSeconds: 3
     callbackAttempts: 3
   extraEnv: []
+  # ephemeral-storage is requested although this container writes almost nothing
+  # locally -- generated assets go to the shared RWX volume, and logs go to
+  # stdout. The request is not about capacity, it is about eviction ranking:
+  # kubelet evicts pods whose usage exceeds their request first, and a request of
+  # 0 means any usage at all qualifies. A pool pod was evicted on a node that ran
+  # short of disk with this container using 40 KiB, while the sglang container
+  # next to it, which declares 16Gi, was not the one singled out. No limit on
+  # purpose: a limit evicts the pod on its own, with no node pressure needed, so
+  # adding one could start evicting releases that render fine today.
   resources:
-    requests: {cpu: "1", memory: 2Gi}
+    requests: {cpu: "1", memory: 2Gi, ephemeral-storage: 1Gi}
     limits: {cpu: "4", memory: 8Gi}
   # sglang.enabled=false 时(纯 CPU 的 server)用这组调度参数
   schedulerName: ""
@@ -310,8 +319,10 @@ router:
   ref2vaUrls: []
   service: {type: ClusterIP, port: 8080, nodePort: "", annotations: {}}
   extraEnv: []
+  # Requested for the same reason as server.resources (see there): without it the
+  # router pods are the first candidates on a node short of disk.
   resources:
-    requests: {cpu: 500m, memory: 512Mi}
+    requests: {cpu: 500m, memory: 512Mi, ephemeral-storage: 1Gi}
     limits: {cpu: "2", memory: 2Gi}
   schedulerName: ""
   # 入口被抢占了后端再健康也没用;集群有高优先级类时建议配上
