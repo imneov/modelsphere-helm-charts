@@ -127,3 +127,39 @@ charts:
       - Chart.yaml
     # ci.yml passes no extra --set for llmscaleoperator.
     ci_args: ""
+
+  - name: model-store
+    repo: modelsphere/model-store
+    path: deploy/helm/model-store
+    dest: charts/model-store
+    images:
+      - from: ghcr.io/modelsphere/model-store-agent
+        to: 4pdosc/model-store-agent
+      - from: ghcr.io/modelsphere/model-stored
+        to: 4pdosc/model-stored
+    patches:
+      - file: values.yaml
+        find: |
+          agent:
+            image:
+              repository: ghcr.io/modelsphere/model-store-agent
+        replace: |
+          agent:
+            image:
+              # This copy of the chart is published through modelsphere/helm-charts, so it defaults to Docker Hub.
+              repository: 4pdosc/model-store-agent
+      - file: values.yaml
+        find: |
+          server:
+            replicaCount: 1
+            image:
+              repository: ghcr.io/modelsphere/model-stored
+        replace: |
+          server:
+            replicaCount: 1
+            image:
+              # This copy of the chart is published through modelsphere/helm-charts, so it defaults to Docker Hub.
+              repository: 4pdosc/model-stored
+    exclude:
+      - frontend/candidates.json
+    ci_args: ""
