@@ -204,15 +204,20 @@ server:
     metricsBackendTimeoutSeconds: 3
     callbackAttempts: 3
   extraEnv: []
-  # ephemeral-storage is requested although this container writes almost nothing
-  # locally -- generated assets go to the shared RWX volume, and logs go to
-  # stdout. The request is not about capacity, it is about eviction ranking:
-  # kubelet evicts pods whose usage exceeds their request first, and a request of
-  # 0 means any usage at all qualifies. A pool pod was evicted on a node that ran
-  # short of disk with this container using 40 KiB, while the sglang container
-  # next to it, which declares 16Gi, was not the one singled out. No limit on
-  # purpose: a limit evicts the pod on its own, with no node pressure needed, so
-  # adding one could start evicting releases that render fine today.
+  # ephemeral-storage is requested so that a pod carrying only this container has
+  # a non-zero pod request. kubelet ranks pods for disk-pressure eviction by POD
+  # usage against the POD request, the sum of its containers
+  # (eviction/helpers.go, exceedDiskRequests), and pods over their request are
+  # evicted before the rest. A pod with no ephemeral-storage request anywhere is
+  # therefore in that first group as soon as it writes a single byte. That is the
+  # server alone, when sglang.enabled=false; in a default pool pod the sglang
+  # container's 16Gi already puts the pod request well above zero, and this adds
+  # 1Gi to it.
+  # Neither container writes much locally: assets go to the shared RWX volume and
+  # logs go to stdout, which kubelet rotates. The figure is a floor that keeps
+  # normal operation inside the request, not a capacity estimate. No limit on
+  # purpose: a limit is enforced against the pod on its own, with no node pressure
+  # needed, so adding one could start evicting releases that run fine today.
   resources:
     requests: {cpu: "1", memory: 2Gi, ephemeral-storage: 1Gi}
     limits: {cpu: "4", memory: 8Gi}
@@ -319,8 +324,9 @@ router:
   ref2vaUrls: []
   service: {type: ClusterIP, port: 8080, nodePort: "", annotations: {}}
   extraEnv: []
-  # Requested for the same reason as server.resources (see there): without it the
-  # router pods are the first candidates on a node short of disk.
+  # The router pod holds this container only, so without a request here its pod
+  # ephemeral-storage request is zero and it joins the first eviction group on a
+  # node short of disk as soon as it writes anything. See server.resources.
   resources:
     requests: {cpu: 500m, memory: 512Mi, ephemeral-storage: 1Gi}
     limits: {cpu: "2", memory: 2Gi}
