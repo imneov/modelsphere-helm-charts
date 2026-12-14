@@ -43,34 +43,6 @@
         }
       ]
     },
-    "scheduling": {
-      "description": "Pod placement, shared by every workload in this chart.",
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "schedulerName": {
-          "type": "string"
-        },
-        "priorityClassName": {
-          "type": "string"
-        },
-        "nodeSelector": {
-          "type": "object"
-        },
-        "tolerations": {
-          "type": "array"
-        },
-        "affinity": {
-          "type": "object"
-        },
-        "podAnnotations": {
-          "type": "object",
-          "additionalProperties": {
-            "type": "string"
-          }
-        }
-      }
-    },
     "scaler": {
       "description": "LLMScaler settings. Every key may be overridden per pool under pools.<pool>.scaler.",
       "type": "object",
@@ -155,12 +127,20 @@
           "minimum": 0
         },
         "maxReplicas": {
-          "description": "Empty renders no maximumDeployment, which the decision server reads as an unmanaged service: the requirement exists but the pool is not scaled.",
-          "type": [
-            "integer",
-            "null"
-          ],
-          "minimum": 1
+          "description": "Empty renders no maximumDeployment, which the decision server reads as an unmanaged service: the requirement exists but the pool is not scaled. Both spellings of empty are read that way, null and \"\".",
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^$"
+            }
+          ]
         },
         "queue": {
           "type": "object",
@@ -769,16 +749,13 @@
               "minimum": 1
             },
             "ref2vaNumInferenceSteps": {
-              "description": "Removed; migrate to pools.ref2va.turbo.sampling.",
-              "type": "number"
+              "description": "Removed; migrate to pools.ref2va.turbo.sampling."
             },
             "ref2vaFlowShift": {
-              "description": "Removed; migrate to pools.ref2va.turbo.sampling.",
-              "type": "number"
+              "description": "Removed; migrate to pools.ref2va.turbo.sampling."
             },
             "ref2vaAudioFlowShift": {
-              "description": "Removed; migrate to pools.ref2va.turbo.sampling.",
-              "type": "number"
+              "description": "Removed; migrate to pools.ref2va.turbo.sampling."
             }
           }
         },
@@ -1036,7 +1013,7 @@
       "$ref": "#/definitions/sloRequirement"
     },
     "cart": {
-      "description": "Accepted for compatibility with generic catalog engines and not used by this chart: H3 has no CART tier.",
+      "description": "Accepted for compatibility with generic catalog engines and not used by this chart: H3 has no CART tier. Left open on purpose -- nothing here reads a CART value, so there is no key set to be strict about.",
       "type": "object",
       "properties": {
         "enabled": {
