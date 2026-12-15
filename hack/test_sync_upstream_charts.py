@@ -418,7 +418,7 @@ class RealConfigTest(unittest.TestCase):
         data = yaml.safe_load((ROOT / "hack/sync-upstream-charts.yaml").read_text(encoding="utf-8"))
         charts = data["charts"]
         names = [chart["name"] for chart in charts]
-        for expected in ("swiss", "console", "llmscaleoperator"):
+        for expected in ("swiss", "console", "llmscaleoperator", "model-store"):
             self.assertIn(expected, names)
         for chart in charts:
             for key in ("repo", "path", "dest"):
@@ -487,6 +487,33 @@ class RealConfigTest(unittest.TestCase):
         self.assertIn("repository: 4pdosc/llm-operator", switched)
         self.assertIn('tag: ""', switched)
         self.assertNotIn("ghcr.io/modelsphere/llm-operator", switched)
+
+        ms_upstream = (
+            "agent:\n"
+            "  image:\n"
+            "    repository: ghcr.io/modelsphere/model-store-agent\n"
+            '    tag: ""            # defaults to .Chart.AppVersion\n'
+            "server:\n"
+            "  replicaCount: 1\n"
+            "  image:\n"
+            "    repository: ghcr.io/modelsphere/model-stored\n"
+            '    tag: ""            # defaults to .Chart.AppVersion\n'
+        )
+        patched = ms_upstream
+        for p in by_name["model-store"]["patches"]:
+            patched = mod.apply_patch(patched, p["find"], p["replace"], regex=p.get("regex", False))
+        self.assertIn("repository: 4pdosc/model-store-agent", patched)
+        self.assertIn("repository: 4pdosc/model-stored", patched)
+        self.assertNotIn("ghcr.io/modelsphere/model-store-agent", patched)
+        self.assertNotIn("ghcr.io/modelsphere/model-stored", patched)
+        rewritten = mod.rewrite_images(
+            patched,
+            [
+                ("ghcr.io/modelsphere/model-store-agent", "4pdosc/model-store-agent"),
+                ("ghcr.io/modelsphere/model-stored", "4pdosc/model-stored"),
+            ],
+        )
+        self.assertEqual(rewritten, patched)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,86 @@
+imagePullSecrets: []
+
+registration:
+  active: true
+
+iam:
+  create: true
+
+serviceAccount:
+  create: true
+  agentName: ""
+  serverName: ""
+
+# Node-level model weight discovery and download DaemonSet (model-store-agent).
+agent:
+  image:
+    # This copy of the chart is published through modelsphere/helm-charts, so it defaults to Docker Hub.
+    repository: 4pdosc/model-store-agent
+    tag: ""            # defaults to .Chart.AppVersion
+    pullPolicy: IfNotPresent
+  # Restrict to GPU/model nodes via nodeSelector or tolerations for your cluster.
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  healthPort: 8081
+  logLevel: info
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+  extraVolumes: []
+  extraVolumeMounts: []
+
+# Control-plane API server backing the Console 模型文件 plugin (model-stored).
+server:
+  replicaCount: 1
+  image:
+    # This copy of the chart is published through modelsphere/helm-charts, so it defaults to Docker Hub.
+    repository: 4pdosc/model-stored
+    tag: ""            # defaults to .Chart.AppVersion
+    pullPolicy: IfNotPresent
+  service:
+    port: 8080
+  logLevel: info
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+
+# Shared configuration mounted into both model-store-agent and model-stored.
+config:
+  modelDirs:
+    - /data/model
+  hostRootPath: ""
+  labelPrefix: model.modelsphere.dev
+  scanInterval: 60s
+  debounceInterval: 3s
+  maxDepth: 2
+  defaultCatalogScheme: ms
+  catalogs:
+    - name: public
+      url: https://modelsphere.github.io/model-catalog/
+  completeness:
+    ignoreTempSuffixes:
+      - .part
+      - .tmp
+      - .downloading
+      - .aria2
+      - .incomplete
+    requireStableWindow: 5s
+    readyMarkerFile: .model-ready
+    reportEmptyDirs: false
+  downloader:
+    enabled: true
+    maxConcurrent: 1
+    stagingDirName: .staging
+    minFreeBytes: 10737418240
+    progressInterval: 5s
+    timeout: 12h
+  sources: []

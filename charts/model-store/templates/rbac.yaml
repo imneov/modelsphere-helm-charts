@@ -1,0 +1,138 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "model-store.fullname" . }}-agent
+  labels:
+    {{- include "model-store.agent.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: ["nodes"]
+    verbs: ["get", "list", "watch", "patch"]
+  - apiGroups: ["model.modelsphere.dev"]
+    resources: ["nodemodels", "nodemodels/finalizers"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["model.modelsphere.dev"]
+    resources: ["nodemodels/status"]
+    verbs: ["get", "update", "patch"]
+  - apiGroups: ["model.modelsphere.dev"]
+    resources: ["modelsources"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["model.modelsphere.dev"]
+    resources: ["modeltasks"]
+    verbs: ["get", "list", "watch", "create", "patch"]
+  - apiGroups: ["model.modelsphere.dev"]
+    resources: ["modeltasks/status"]
+    verbs: ["get", "update", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ include "model-store.fullname" . }}-agent
+  labels:
+    {{- include "model-store.agent.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ include "model-store.fullname" . }}-agent
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "model-store.agent.serviceAccountName" . }}
+    namespace: {{ .Release.Namespace }}
+---
+# Scope download auth Secrets strictly to the release namespace so a ModelSource
+# cannot exfiltrate Secrets from other namespaces (such as kube-system).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "model-store.fullname" . }}-agent-secrets
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "model-store.agent.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "model-store.fullname" . }}-agent-secrets
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "model-store.agent.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "model-store.fullname" . }}-agent-secrets
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "model-store.agent.serviceAccountName" . }}
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "model-store.fullname" . }}-server
+  labels:
+    {{- include "model-store.server.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: ["nodes"]
+    verbs: ["get", "list", "patch"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["list"]
+  - apiGroups: ["model.modelsphere.dev"]
+    resources: ["nodemodels"]
+    verbs: ["get", "list", "create", "update", "patch"]
+  - apiGroups: ["model.modelsphere.dev"]
+    resources: ["modeltasks"]
+    verbs: ["get", "list", "create", "patch"]
+  - apiGroups: ["model.modelsphere.dev"]
+    resources: ["modelsources"]
+    verbs: ["get", "list", "create", "update", "patch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ include "model-store.fullname" . }}-server
+  labels:
+    {{- include "model-store.server.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ include "model-store.fullname" . }}-server
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "model-store.server.serviceAccountName" . }}
+    namespace: {{ .Release.Namespace }}
+---
+# Scope pod inspection strictly to the release namespace so model-stored can
+# report DaemonSet agent readiness per node without cluster-wide Pod read access.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "model-store.fullname" . }}-server-pods
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "model-store.server.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "pods/log"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "model-store.fullname" . }}-server-pods
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "model-store.server.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "model-store.fullname" . }}-server-pods
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "model-store.server.serviceAccountName" . }}
+    namespace: {{ .Release.Namespace }}
