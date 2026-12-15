@@ -418,7 +418,7 @@ class RealConfigTest(unittest.TestCase):
         data = yaml.safe_load((ROOT / "hack/sync-upstream-charts.yaml").read_text(encoding="utf-8"))
         charts = data["charts"]
         names = [chart["name"] for chart in charts]
-        for expected in ("swiss", "console", "llmscaleoperator"):
+        for expected in ("swiss", "console", "llmscaleoperator", "console-inference-fleets"):
             self.assertIn(expected, names)
         for chart in charts:
             for key in ("repo", "path", "dest"):
@@ -487,6 +487,31 @@ class RealConfigTest(unittest.TestCase):
         self.assertIn("repository: 4pdosc/llm-operator", switched)
         self.assertIn('tag: ""', switched)
         self.assertNotIn("ghcr.io/modelsphere/llm-operator", switched)
+
+        fleet_upstream = "image:\n  repository: ghcr.io/modelsphere/fleetd\n  tag: \"\"\n"
+        patch = by_name["console-inference-fleets"]["patches"][0]
+        patched = mod.apply_patch(fleet_upstream, patch["find"], patch["replace"], regex=patch.get("regex", False))
+        self.assertIn("repository: 4pdosc/fleetd", patched)
+        self.assertNotIn("ghcr.io/modelsphere/fleetd", patched)
+        rewritten = mod.rewrite_images(patched, [("ghcr.io/modelsphere/fleetd", "4pdosc/fleetd")])
+        self.assertEqual(rewritten, patched)
+
+    def test_extract_chart_supports_root_level_chart(self):
+        buf = io.BytesIO()
+        with tarfile.open(fileobj=buf, mode="w:gz") as tar:
+            for rel, content in [
+                ("console-model-fleet-plugin-0.2.0/Chart.yaml", "name: console-inference-fleets\nversion: 0.2.0\n"),
+                ("console-model-fleet-plugin-0.2.0/values.yaml", "image:\n  repository: ghcr.io/modelsphere/fleetd\n"),
+            ]:
+                raw = content.encode("utf-8")
+                info = tarfile.TarInfo(name=rel)
+                info.size = len(raw)
+                tar.addfile(info, io.BytesIO(raw))
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp) / "out"
+            mod.extract_chart(buf.getvalue(), ".", dest)
+            self.assertTrue((dest / "Chart.yaml").is_file())
+            self.assertTrue((dest / "values.yaml").is_file())
 
 
 if __name__ == "__main__":

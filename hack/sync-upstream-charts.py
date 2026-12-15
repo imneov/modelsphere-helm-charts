@@ -408,6 +408,16 @@ def _locate_prefix(names: list[str], rel_path: str) -> str:
     in that directory name). Find the path rather than guessing the wrapper.
     """
     rel_parts = [part for part in rel_path.split("/") if part and part != "."]
+    if not rel_parts:
+        tops = {
+            parts[0]
+            for name in names
+            for parts in [[p for p in name.split("/") if p and p != "."]]
+            if parts and ".." not in parts
+        }
+        if len(tops) != 1:
+            raise ChartError(f"cannot locate unique root directory for {rel_path} in the release tarball")
+        return next(iter(tops))
     found = set()
     for name in names:
         parts = [part for part in name.split("/") if part and part != "."]

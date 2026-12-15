@@ -23,6 +23,7 @@ helm search repo modelsphere
 | [`llmscaleoperator`](charts/llmscaleoperator) | The autoscaler the `sglang` and `vllm` charts hand their `LLMScaler` objects to: scales replicas on KV-cache utilization, queue depth and TPM rather than CPU |
 | [`rdma-injector`](charts/rdma-injector) | A mutating webhook that injects `NCCL_IB_HCA` and the node's RDMA device list into pods labelled `rdma-ib: "true"` |
 | [`console`](charts/console) | The ModelSphere community portal — identity (users, roles, login) and a federation gateway to Swiss and other backends |
+| [`console-inference-fleets`](charts/console-inference-fleets) | Multi-member ModelFleet control plane (`fleetd`) and Console 模型服务 plugin (installs standalone; Console `>= 0.3.0` enables automatic `Plugin` / `ReverseProxy` / `IAMRole` registration) |
 | [`swiss`](charts/swiss) | swissd, the deploy control plane for the sglang and vllm charts: reads the model catalog, manages releases through its own ServiceAccount, serves the web UI |
 | [`catalog-mirror`](charts/catalog-mirror) | An in-cluster copy of the model catalog and this chart repository, for clusters with a poor route to GitHub; swiss reads it instead of GitHub Pages |
 | [`bodylog-victorialogs`](charts/bodylog-victorialogs) | Ships bodylog's per-request records into VictoriaLogs (Vector next to the bodylog pod) and registers it as a Grafana datasource, for LogsQL search |
