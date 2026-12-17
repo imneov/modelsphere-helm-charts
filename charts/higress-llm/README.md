@@ -25,7 +25,9 @@ or later (the ModelFleet and APIConsumer controllers); per-caller model names
 ## Headers only the gateway may set
 
 The `strip-caller-headers` `EnvoyFilter` removes four headers from every request,
-first in the HTTP filter chain, before any plugin runs:
+first in the HTTP filter chain, before any plugin runs, then clears the route
+cache. Removing a header after the route was chosen leaves the route that the
+client copy selected.
 
 | Header | Set by | Why a client copy must go |
 |---|---|---|

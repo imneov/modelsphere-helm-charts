@@ -204,8 +204,22 @@ server:
     metricsBackendTimeoutSeconds: 3
     callbackAttempts: 3
   extraEnv: []
+  # ephemeral-storage is requested so that a pod carrying only this container has
+  # a non-zero pod request. kubelet ranks pods for disk-pressure eviction by POD
+  # usage against the POD request, the sum of its containers
+  # (eviction/helpers.go, exceedDiskRequests), and pods over their request are
+  # evicted before the rest. A pod with no ephemeral-storage request anywhere is
+  # therefore in that first group as soon as it writes a single byte. That is the
+  # server alone, when sglang.enabled=false; in a default pool pod the sglang
+  # container's 16Gi already puts the pod request well above zero, and this adds
+  # 1Gi to it.
+  # Neither container writes much locally: assets go to the shared RWX volume and
+  # logs go to stdout, which kubelet rotates. The figure is a floor that keeps
+  # normal operation inside the request, not a capacity estimate. No limit on
+  # purpose: a limit is enforced against the pod on its own, with no node pressure
+  # needed, so adding one could start evicting releases that run fine today.
   resources:
-    requests: {cpu: "1", memory: 2Gi}
+    requests: {cpu: "1", memory: 2Gi, ephemeral-storage: 1Gi}
     limits: {cpu: "4", memory: 8Gi}
   # sglang.enabled=false 时(纯 CPU 的 server)用这组调度参数
   schedulerName: ""
@@ -310,8 +324,11 @@ router:
   ref2vaUrls: []
   service: {type: ClusterIP, port: 8080, nodePort: "", annotations: {}}
   extraEnv: []
+  # The router pod holds this container only, so without a request here its pod
+  # ephemeral-storage request is zero and it joins the first eviction group on a
+  # node short of disk as soon as it writes anything. See server.resources.
   resources:
-    requests: {cpu: 500m, memory: 512Mi}
+    requests: {cpu: 500m, memory: 512Mi, ephemeral-storage: 1Gi}
     limits: {cpu: "2", memory: 2Gi}
   schedulerName: ""
   # 入口被抢占了后端再健康也没用;集群有高优先级类时建议配上
