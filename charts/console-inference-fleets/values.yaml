@@ -37,17 +37,24 @@ inferenceFleets:
     allowCreate: true
     allowShutdown: true
     allowDelete: true
-    # Opt-in: deleting empty managed member namespaces requires cluster-wide namespace/ClusterRole
+    # Opt-in: deleting empty managed member namespaces requires automatic member authorization
+    # (autoAuthorizeMembers=true and allowCreate=true) and cluster-wide namespace/ClusterRole
     # permissions on the member-access controller. Keep false by default for least privilege.
     allowNamespaceCleanup: false
     # Authorize newly created member namespaces through a separate controller.
     autoAuthorizeMembers: true
+    # Guard member-access controller RBAC with Kubernetes ValidatingAdmissionPolicy:
+    # - "auto" (default): render when Kubernetes >= 1.30 exposes admissionregistration.k8s.io/v1
+    #   ValidatingAdmissionPolicy, and skip cleanly on older clusters.
+    # - true: always render ValidatingAdmissionPolicy resources.
+    # - false: opt out of rendering ValidatingAdmissionPolicy resources.
+    validatingAdmissionPolicy: auto
     # Optional grants for existing, unmanaged member namespaces.
     memberNamespaces: []
-    # Explicit list grants for memberNamespaces and manual authorization.
+    # Explicit list grants mirrored into manual memberNamespaces Roles (omits core secrets).
     namespaceCleanupResources:
       - apiGroup: ""
-        resources: [pods, services, endpoints, configmaps, secrets, serviceaccounts, persistentvolumeclaims, replicationcontrollers, podtemplates, resourcequotas, limitranges]
+        resources: [pods, services, endpoints, configmaps, serviceaccounts, persistentvolumeclaims, replicationcontrollers, podtemplates, resourcequotas, limitranges]
       - apiGroup: apps
         resources: [deployments, replicasets, statefulsets, daemonsets, controllerrevisions]
       - apiGroup: batch

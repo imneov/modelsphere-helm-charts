@@ -6,6 +6,26 @@
 {{- if and .Values.inferenceFleets.rbac.create .Values.inferenceFleets.rbac.autoAuthorizeMembers .Values.inferenceFleets.rbac.allowCreate (or .Values.inferenceFleets.rbac.allowShutdown .Values.inferenceFleets.rbac.allowDelete) -}}true{{- end -}}
 {{- end -}}
 
+{{- define "fleetd.renderValidatingAdmissionPolicy" -}}
+{{- if eq (include "fleetd.autoMemberAccess" .) "true" -}}
+  {{- $raw := .Values.inferenceFleets.rbac.validatingAdmissionPolicy -}}
+  {{- $mode := "auto" -}}
+  {{- if and (not (kindIs "invalid" $raw)) (ne (printf "%v" $raw) "") -}}
+    {{- $mode = lower (printf "%v" $raw) -}}
+  {{- end -}}
+  {{- if eq $mode "false" -}}false
+  {{- else if eq $mode "true" -}}true
+  {{- else if eq $mode "auto" -}}
+    {{- if semverCompare "<1.30.0-0" .Capabilities.KubeVersion.Version -}}false
+    {{- else if lookup "v1" "Namespace" "" "kube-system" -}}
+      {{- if .Capabilities.APIVersions.Has "admissionregistration.k8s.io/v1/ValidatingAdmissionPolicy" -}}true{{- else -}}false{{- end -}}
+    {{- else -}}true{{- end -}}
+  {{- else -}}
+    {{- fail (printf "inferenceFleets.rbac.validatingAdmissionPolicy must be auto, true, or false (got %q)" $mode) -}}
+  {{- end -}}
+{{- else -}}false{{- end -}}
+{{- end -}}
+
 {{- define "fleetd.accessController" -}}
 {{- printf "%s-access" (include "fleetd.fullname" . | trunc 56 | trimSuffix "-") -}}
 {{- end -}}
@@ -44,6 +64,9 @@ rules:
 {{- define "fleetd.memberRules" -}}
 {{- include "fleetd.memberWorkloadRules" . }}
 {{- if and .Values.inferenceFleets.rbac.allowDelete .Values.inferenceFleets.rbac.allowNamespaceCleanup }}
+{{- if and .Values.inferenceFleets.rbac.create (ne (include "fleetd.autoMemberAccess" .) "true") (or (not .Values.inferenceFleets.rbac.autoAuthorizeMembers) (gt (len .Values.inferenceFleets.rbac.memberNamespaces) 0)) }}
+  {{- fail "inferenceFleets.rbac.allowNamespaceCleanup=true requires automatic member authorization (autoAuthorizeMembers=true and allowCreate=true); manual memberNamespaces Roles omit core secrets list permissions required to verify namespace emptiness" }}
+{{- end }}
 {{- range .Values.inferenceFleets.rbac.namespaceCleanupResources }}
 {{- $group := .apiGroup | default "" }}
 {{- if and $group (not (regexMatch "^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$" $group)) }}
@@ -74,11 +97,6 @@ rules:
 - apiGroups: [""]
   resources: [pods]
   verbs: [list]
-{{- if .Values.inferenceFleets.rbac.allowDelete }}
-- apiGroups: [""]
-  resources: [secrets]
-  verbs: [get]
-{{- end }}
 {{- if and .Values.inferenceFleets.rbac.allowDelete .Values.inferenceFleets.rbac.allowNamespaceCleanup }}
 - apiGroups: [coordination.k8s.io]
   resources: [leases]
@@ -113,7 +131,7 @@ app.kubernetes.io/managed-by: {{ .Release.Service | quote }}
   {{- if eq .name $name -}}{{- $explicit = true -}}{{- end -}}
 {{- end -}}
 {{- if and $name $swiss.endpoint (not $explicit) -}}
-  {{- $backends = prepend $backends (dict "name" $name "url" (printf "%s/api" (trimSuffix "/api" (trimSuffix "/" $swiss.endpoint))) "prefix" "/api/deploy" "apiKeyRef" $swiss.apiKeyRef "apiKeyKey" $swiss.apiKeyKey) -}}
+  {{- $backends = prepend $backends (dict "name" $name "url" (printf "%s/api" (trimSuffix "/api" (trimSuffix "/" $swiss.endpoint))) "prefix" "/oapis/swiss.modelsphere.dev/v1alpha1" "apiKeyRef" $swiss.apiKeyRef "apiKeyKey" $swiss.apiKeyKey) -}}
 {{- end -}}
 {{- toYaml $backends -}}
 {{- end -}}
